@@ -848,6 +848,37 @@ ol.pasos { font-size:15px; line-height:1.6; padding-left:22px; margin:6px 0 10px
 .paso.hecho { opacity:.85; }
 #inicioFin { width:100%; border:0; border-radius:14px; padding:16px; font-size:17px; font-weight:800; background:#f5a623; color:#1c1300; margin-top:6px; }
 #inicio .pie { text-align:center; font-size:12.5px; opacity:.75; margin-top:10px; line-height:1.4; }
+/* líneas eléctricas */
+.lineaEt { font-size:12.5px; font-weight:700; color:#1f5bff; letter-spacing:.02em; text-transform:uppercase; }
+.lineaId { font-size:30px; font-weight:800; letter-spacing:-.01em; line-height:1.1; margin:2px 0 4px; word-break:break-word; color:#10201a; }
+.lineaId.chico { font-size:21px; }
+table.attr tr.ref td { background:#eef4ff; }
+.verTodos { margin:10px 0 4px; font-size:13px; color:#55605b; font-weight:600; }
+.lista .lid { font-size:18px; font-weight:800; }
+.recTramo { padding:10px 12px; border-radius:12px; margin:4px 0 10px; font-size:14px; font-weight:600; }
+.recTramo.si { background:#e3f9ec; color:#0b5d2a; } .recTramo.no { background:#ffe9ec; color:#9b1026; }
+/* recorrido de línea */
+#recBanner { position:absolute; top:8px; left:8px; right:8px; z-index:1058; background:#1e1b4b; color:#fff; border-radius:14px; padding:10px 14px 12px; display:none; box-shadow:0 4px 16px rgba(0,0,0,.4); }
+.recorriendo #recBanner { display:block; }
+#recBanner .fila { display:flex; align-items:baseline; gap:10px; }
+#recNom { font-size:19px; font-weight:800; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#recPct { font-size:28px; font-weight:800; font-variant-numeric:tabular-nums; }
+#recTxt { font-size:13.5px; opacity:.9; margin-top:2px; }
+#recBarra { height:8px; border-radius:4px; background:#ff1744; margin-top:8px; overflow:hidden; }
+#recBarra i { display:block; height:100%; width:0; background:#00e676; transition:width .4s; }
+#recBar { position:absolute; left:0; right:0; bottom:0; z-index:1058; background:#fff; padding:10px 10px calc(env(safe-area-inset-bottom) + 10px); display:none; gap:8px; box-shadow:0 -3px 14px rgba(0,0,0,.25); border-radius:14px 14px 0 0; }
+.recorriendo #recBar { display:flex; }
+#recBar button { flex:1; border:0; border-radius:22px; padding:11px 6px; font-size:14.5px; background:#eef1ef; font-weight:600; }
+#recBar .fin { background:#b42318; color:#fff; }
+#recBar .on { background:#fde68a; }
+.recorriendo #fabs { bottom:calc(env(safe-area-inset-bottom) + 84px) !important; }
+.recorriendo .leaflet-top { top:110px; }
+.recorriendo #coord { display:none; }
+.recorriendo #velocimetro { bottom:calc(env(safe-area-inset-bottom) + 96px); }
+.navegando #recBanner, .navegando #recBar { display:none !important; }
+.recorriendo #aviso { top:auto; bottom:calc(env(safe-area-inset-bottom) + 96px); }
+.ley2 { display:flex; gap:14px; font-size:13px; color:#55605b; margin:4px 0 10px; }
+.ley2 i { display:inline-block; width:22px; height:6px; border-radius:3px; vertical-align:middle; margin-right:5px; }
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icono-180.png">
@@ -877,6 +908,8 @@ ol.pasos { font-size:15px; line-height:1.6; padding-left:22px; margin:6px 0 10px
     <div id="velocimetro" aria-live="off" aria-label="Velocidad"><b id="veloN">0</b><small>km/h</small><span class="lim">máx 60</span></div>
     <div id="navBanner" role="status" aria-live="polite"><div id="navFlecha">⬆</div><div id="navTxt"><div id="navDist">—</div><div id="navInstr"></div><div id="navSig"></div></div></div>
     <div id="navBar"><div id="navResto"><b>—</b><small></small></div><button id="navPasos" aria-label="Ver indicaciones">☰</button><button id="navVoz" aria-label="Voz">🔊</button><button class="fin" id="navFin">Terminar</button></div>
+    <div id="recBanner" role="status" aria-live="polite"><div class="fila"><div id="recNom">—</div><div id="recPct">0%</div></div><div id="recTxt"></div><div id="recBarra"><i></i></div></div>
+    <div id="recBar"><button id="recPausa">⏸ Pausar</button><button id="recFalta">📍 Lo que falta</button><button class="fin" id="recFin">Terminar</button></div>
     <div id="instalar"><img src="icono-192.png" alt=""><div class="t"><b>Instalá SIG Contratistas</b><br>Queda como app y funciona sin señal.</div><button id="instSi">Instalar</button><button class="no" id="instNo" aria-label="Ahora no">✕</button></div>
     <div id="aviso" role="status"></div>
     <div id="velo"></div>
@@ -3389,6 +3422,7 @@ const SIG = (() => {
   // ---------- acceso a elementos ----------
   const GENERICO = /^(a determinar|s\/d|n\/a|-|sin dato|)$/i;
   S.titulo = (c, i) => {
+    if (c.def.tipo === 'ln' && c.def.grupo === 'Líneas eléctricas') return S.nombreLinea(c, i);
     const vals = c.def.f[i][1], v = vals[c.def.tit];
     if (v != null && !GENERICO.test(String(v).trim())) return String(v);
     if (c.def.alt) {   // título alternativo: ID + extremos
@@ -3422,6 +3456,40 @@ const SIG = (() => {
   S.colorDe = (c, i) => (c.def.colores && c.def.colores[S.estado(c, i)]) || c.def.color;
   S.colorEstado = (c, e) => (c.def.colores && c.def.colores[e]) || null;
   S.pasaFiltro = (c, i) => !c.filtro || c.filtro.has(S.estado(c, i));
+
+  // ---------- líneas eléctricas: identificación ----------
+  const esElec = c => c.def.tipo === 'ln' && c.def.grupo === 'Líneas eléctricas';
+  S.esElectrica = esElec;
+  const VACIO = /^(a determinar|a definir|s\/d|n\/a|-|sin dato|original|)$/i;
+  const SIN_EXT = /^(a )?(punto|puesto) de transformaci[oó]n$/i;
+  const colDe = (c, nombres) => { c._col ||= {}; const k = nombres[0]; if (!(k in c._col)) { c._col[k] = -1; for (const n of nombres) { const j = c.def.campos.indexOf(n); if (j >= 0) { c._col[k] = j; break; } } } return c._col[k]; };
+  const val = (c, i, nombres) => { const j = colDe(c, nombres); if (j < 0) return null; const v = c.def.f[i][1][j]; if (v == null) return null; const s = String(v).trim(); return VACIO.test(s) ? null : s; };
+  S.tensionLinea = c => { const m = c.def.nombre.match(/(\d[\d,]*(?:\s*\/\s*\d[\d,]*)?\s*kV)/); return m ? m[1] : ''; };
+  S.infoLinea = (c, i) => {
+    if (!esElec(c)) return null;
+    let id = val(c, i, ['E_TRA_IDS']); if (id) id = id.replace(/^l_/i, '');
+    const nomen = val(c, i, ['E_TRA_NOMEN', 'Nomenclatura']);
+    const desde = val(c, i, ['E_TRA_EXTREMO1', 'Extremo 1']), hasta = val(c, i, ['E_TRA_EXTREMO2', 'Extremo 2']);
+    const nombre = id || (nomen && !/sin tensi[oó]n definida/i.test(nomen) ? nomen : null);
+    // clave para agrupar todos los tramos de la misma línea
+    const clave = nombre ? 'n:' + nombre.toUpperCase().replace(/[\s_-]+/g, '_')
+      : desde && !SIN_EXT.test(desde) ? 'e:' + desde.toUpperCase().replace(/[\s_-]+/g, '_') : null;
+    return { id: nombre, clave, porNombre: !!nombre, desde, hasta, tension: S.tensionLinea(c),
+      tendido: val(c, i, ['E_TRA_TIPO_TENDIDO', 'Tendido']), seccion: val(c, i, ['E_TRA_SECCION', 'Sección']), material: val(c, i, ['E_TRA_MATERIAL', 'Material']) };
+  };
+  S.nombreLinea = (c, i) => {
+    const n = S.infoLinea(c, i); if (!n) return null;
+    if (n.id) return n.id;
+    if (n.desde || n.hasta) return `${n.desde || '?'} → ${n.hasta || '?'}`;
+    return 'Línea sin identificar';
+  };
+  // todos los tramos (índices) de la misma línea
+  S.tramosLinea = (c, i) => {
+    const n = S.infoLinea(c, i); if (!n || !n.clave) return [i];
+    if (!c._grupos) { c._grupos = new Map(); c.def.f.forEach((_, k) => { const x = S.infoLinea(c, k); if (x && x.clave) { if (!c._grupos.has(x.clave)) c._grupos.set(x.clave, []); c._grupos.get(x.clave).push(k); } }); }
+    return c._grupos.get(n.clave) || [i];
+  };
+  S.largoTramos = (c, idx) => idx.reduce((m, k) => m + S.longitud(c, k), 0);
 
   // ---------- dibujo ----------
   const esInactivo = e => /fuera|abandon|baja|inactiv|presupuesto|proyect|construc/i.test(e || '');
@@ -3476,6 +3544,15 @@ const SIG = (() => {
       : L.polyline(g, { color: '#ffeb3b', weight: 9, opacity: .75, interactive: false });
     resalte.addTo(map); if (resalte.bringToBack && c.def.tipo !== 'pt') resalte.bringToBack();
   };
+  // resalta una línea entera (todos sus tramos) y el tramo tocado más fuerte
+  S.resaltarLinea = (c, idx, i) => {
+    if (resalte) map.removeLayer(resalte);
+    resalte = L.featureGroup();
+    idx.forEach(k => L.polyline(c.def.f[k][0], { color: '#ffeb3b', weight: 8, opacity: .7, interactive: false }).addTo(resalte));
+    if (i != null) L.polyline(c.def.f[i][0], { color: '#ff6d00', weight: 11, opacity: .85, interactive: false }).addTo(resalte);
+    resalte.addTo(map); resalte.bringToBack();
+    return resalte.getBounds();
+  };
   S.irA = (c, i, zoom = 17) => {
     if (!c.visible) S.mostrar(c, true);
     const g = c.def.f[i][0];
@@ -3505,10 +3582,11 @@ const SIG = (() => {
   };
 
   // ---------- proximidad ----------
-  S.cercanos = (p, { max = 40, radio = Infinity, soloVisibles = true, tipos = null } = {}) => {
+  S.cercanos = (p, { max = 40, radio = Infinity, soloVisibles = true, tipos = null, grupos = null } = {}) => {
     const out = [];
     for (const c of capas) {
       if (soloVisibles && !c.visible) continue;
+      if (grupos && !grupos.includes(c.def.grupo)) continue;
       if (c.def.tipo === 'pg' || (tipos && !tipos.includes(c.def.tipo))) continue;
       const k = Math.cos(p[0] * Math.PI / 180) * 111320;
       c.def.f.forEach((f, i) => {
@@ -3522,6 +3600,115 @@ const SIG = (() => {
     }
     out.sort((a, b) => a.d - b.d);
     return out.slice(0, max);
+  };
+
+  // pozo más cercano a un punto (aunque la capa esté oculta), para usar de referencia
+  S.pozoReferencia = p => {
+    const r = S.cercanos(p, { max: 1, radio: 3000, soloVisibles: false, tipos: ['pt'], grupos: ['Pozos'] })[0];
+    return r && !S.titulo(r.c, r.i).startsWith('(') ? r : null;
+  };
+  // líneas tocadas: una entrada por línea (no por tramo), eléctricas primero
+  S.lineasEn = (p, radio) => {
+    const vistos = new Map();
+    for (const r of S.cercanos(p, { max: 200, radio, tipos: ['ln'] })) {
+      const el = esElec(r.c), n = el ? S.infoLinea(r.c, r.i) : null;
+      const k = r.c.def.id + '|' + (n && n.clave ? n.clave : r.i);
+      if (!vistos.has(k)) vistos.set(k, Object.assign(r, { electrica: el }));
+    }
+    const todas = [...vistos.values()], el = todas.filter(x => x.electrica);
+    return el.length ? el : todas;
+  };
+
+  // ---------- recorrido de una línea (patrullaje) ----------
+  const RC = S.recorrido = { activo: false, oyentes: [] };
+  const PASO = 10;           // una muestra cada 10 m de línea
+  RC.radio = 40;             // se da por recorrido lo que pasa a menos de 40 m
+  function muestrear(c, idx) {
+    const m = [];            // [lat, lng, w(m), k(tramo), corte]
+    idx.forEach((k, t) => c.def.f[k][0].forEach((path, pi) => {
+      for (let j = 1; j < path.length; j++) {
+        const a = path[j - 1], b = path[j], d = S.dist(a, b), n = Math.max(1, Math.ceil(d / PASO));
+        for (let s = j === 1 ? 0 : 1; s <= n; s++) m.push([a[0] + (b[0] - a[0]) * s / n, a[1] + (b[1] - a[1]) * s / n, s ? d / n : 0, t, s === 0 && j === 1]);
+      }
+      if (path.length === 1) m.push([path[0][0], path[0][1], 0, t, true]);
+    }));
+    return m;
+  }
+  // copia de respaldo en IndexedDB (por si el teléfono pierde el localStorage al cerrar la app)
+  const RDB = () => new Promise((res, rej) => { const r = indexedDB.open('sigc-recorrido', 1); r.onupgradeneeded = () => r.result.createObjectStore('r'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  let tResp = null;
+  const respaldo = (v, ya) => { clearTimeout(tResp); const f = async () => { try { const db = await RDB(); db.transaction('r', 'readwrite').objectStore('r').put(v, 'actual'); } catch {} }; if (ya) f(); else tResp = setTimeout(f, 1500); };
+  const leerRespaldo = async () => { try { const db = await RDB(); return await new Promise(res => { const q = db.transaction('r').objectStore('r').get('actual'); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }); } catch { return null; } };
+  const guardarRC = () => { if (!RC.activo) return; let s = ''; for (let i = 0; i < RC.hecho.length; i += 8) { let b = 0; for (let j = 0; j < 8; j++) if (RC.hecho[i + j]) b |= 1 << j; s += String.fromCharCode(b); }
+    const v = { capa: RC.c.def.id, i: RC.i, nombre: RC.nombre, hecho: btoa(s), n: RC.hecho.length, inicio: RC.inicio, pausa: RC.pausa, t: Date.now() };
+    ls.set('sigc-recorrido', v); respaldo(v); };
+  RC.iniciar = (c, i, previo) => {
+    const idx = S.tramosLinea(c, i);
+    RC.c = c; RC.i = i; RC.idx = idx; RC.nombre = S.nombreLinea(c, i); RC.m = muestrear(c, idx);
+    RC.hecho = new Uint8Array(RC.m.length); RC.total = RC.m.reduce((a, x) => a + x[2], 0);
+    RC.inicio = Date.now(); RC.pausa = false; RC.ult = null;
+    if (previo && previo.n === RC.m.length) {
+      const s = atob(previo.hecho); for (let k = 0; k < RC.hecho.length; k++) RC.hecho[k] = (s.charCodeAt(k >> 3) >> (k & 7)) & 1;
+      RC.inicio = previo.inicio || RC.inicio; RC.pausa = !!previo.pausa;
+    }
+    RC.activo = true; guardarRC(); RC.dibujar(); return RC;
+  };
+  RC.retomar = async () => {
+    const a = ls.get('sigc-recorrido', null), b = await leerRespaldo();
+    const g = a && (!b || (a.t || 0) >= (b.t || 0)) ? a : b; if (!g) return null;
+    const c = capas.find(x => x.def.id === g.capa); if (!c || !c.def.f[g.i]) { RC.terminar(); return null; }
+    return RC.iniciar(c, g.i, g);
+  };
+  RC.hechoM = () => { let a = 0; for (let k = 0; k < RC.m.length; k++) if (RC.hecho[k]) a += RC.m[k][2]; return a; };
+  RC.estado = () => { const h = RC.hechoM(); return { hecho: h, total: RC.total, falta: Math.max(0, RC.total - h), pct: RC.total ? Math.min(100, 100 * h / RC.total) : 100 }; };
+  // marca lo que está cerca del tramo recorrido entre la posición anterior y la actual
+  RC.posicion = (p, prec) => {
+    if (!RC.activo || RC.pausa) return 0;
+    if (prec != null && prec > 80) return 0;          // lectura de GPS muy mala: no marca
+    const a = RC.ult && S.dist(RC.ult, p) < 300 ? RC.ult : p; RC.ult = p;
+    const k = Math.cos(p[0] * Math.PI / 180) * 111320, kl = 110540, rad = RC.radio;
+    const ax = (a[1] - p[1]) * k, ay = (a[0] - p[0]) * kl, L2 = ax * ax + ay * ay;
+    let n = 0;
+    for (let s = 0; s < RC.m.length; s++) {
+      if (RC.hecho[s]) continue;
+      const x = (RC.m[s][1] - p[1]) * k, y = (RC.m[s][0] - p[0]) * kl;
+      if (Math.abs(x) > 400 || Math.abs(y) > 400) continue;
+      let t = L2 ? (x * ax + y * ay) / L2 : 0; t = Math.max(0, Math.min(1, t));
+      if (Math.hypot(x - t * ax, y - t * ay) <= rad) { RC.hecho[s] = 1; n++; }
+    }
+    if (n) { guardarRC(); RC.dibujar(); }
+    return n;
+  };
+  // marcar o desmarcar a mano un tramo entero
+  RC.marcarTramo = (k, v) => { const t = RC.idx.indexOf(k); if (t < 0) return; RC.m.forEach((x, s) => { if (x[3] === t) RC.hecho[s] = v ? 1 : 0; }); guardarRC(); RC.dibujar(); };
+  RC.tramoHecho = k => { const t = RC.idx.indexOf(k); let a = 0, b = 0; RC.m.forEach((x, s) => { if (x[3] === t) { b++; if (RC.hecho[s]) a++; } }); return b ? a / b : 0; };
+  RC.setPausa = v => { RC.pausa = v; RC.ult = null; guardarRC(); };
+  RC.masCercanoPendiente = p => { let best = null, bd = Infinity; RC.m.forEach((x, s) => { if (RC.hecho[s]) return; const d = S.dist(p, [x[0], x[1]]); if (d < bd) { bd = d; best = [x[0], x[1]]; } }); return best ? { p: best, d: bd } : null; };
+  RC.boundsPendiente = () => { const pts = RC.m.filter((x, s) => !RC.hecho[s]).map(x => [x[0], x[1]]); return pts.length ? L.latLngBounds(pts) : null; };
+  RC.terminar = () => { RC.activo = false; ls.set('sigc-recorrido', null); respaldo(null, true); if (RC.capa) RC.capa.clearLayers(); };
+  RC.dibujar = () => {
+    if (!map) return;
+    if (!map.getPane('recorrido')) { map.createPane('recorrido'); map.getPane('recorrido').style.zIndex = 450; map.getPane('recorrido').style.pointerEvents = 'none'; }
+    if (!RC.capa) RC.capa = L.layerGroup().addTo(map);
+    RC.capa.clearLayers();
+    if (!RC.activo) return;
+    const runs = [[], []];   // [pendiente, hecho]
+    let cur = null, est = -1;
+    for (let s = 0; s < RC.m.length; s++) {
+      const x = RC.m[s], h = RC.hecho[s];
+      if (x[4] || h !== est) {
+        if (cur && cur.length > 1) runs[est].push(cur);
+        cur = x[4] || !cur ? [] : [cur[cur.length - 1]];
+        est = h;
+      }
+      cur.push([x[0], x[1]]);
+    }
+    if (cur && cur.length > 1) runs[est].push(cur);
+    RC.rend ||= L.canvas({ pane: 'recorrido', padding: .5 });
+    const o = { pane: 'recorrido', interactive: false, renderer: RC.rend };
+    if (runs[0].length) { L.polyline(runs[0], { ...o, color: '#7a0000', weight: 10, opacity: .55 }).addTo(RC.capa); L.polyline(runs[0], { ...o, color: '#ff1744', weight: 6, opacity: .95, dashArray: '10 8' }).addTo(RC.capa); }
+    if (runs[1].length) { L.polyline(runs[1], { ...o, color: '#004d1a', weight: 11, opacity: .55 }).addTo(RC.capa); L.polyline(runs[1], { ...o, color: '#00e676', weight: 7, opacity: 1 }).addTo(RC.capa); }
+    RC.oyentes.forEach(f => f(RC.estado()));
   };
 
   // ---------- etiquetas ----------
@@ -4186,7 +4373,7 @@ const SIG = (() => {
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${tam}" height="${tam}" viewBox="0 0 ${tam} ${tam}" role="img" aria-label="Código QR"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
   };
   // ---------- versión y aviso de actualización ----------
-  AP.version = '2026.12.19-b1b679';
+  AP.version = '2026.12.28-7319a6';
   AP.ocupado = () => false;        // cada app lo redefine (p. ej. navegando)
   let pendiente = null;
   AP.registrarSW = () => {
@@ -4288,6 +4475,7 @@ map.on('locationfound', e => {
   actualizarCoord();
   VELO.medir(miPos, e);
   NAV.posicion(miPos, e);
+  REC.posicion(miPos, e.accuracy);
 });
 map.on('locationerror', e => {
   // cortes momentáneos (sin fix, timeout) son normales en el campo: se ignoran y el GPS sigue
@@ -4345,6 +4533,7 @@ function cabecera(c, i, extra = '') {
     ${est ? `<span class="badge ${malEstado(est) ? 'mal' : ''}">${esc(est)}</span>` : ''}${extra}</div>`;
 }
 function mostrarDetalle(c, i, tocado) {
+  if (SIG.esElectrica(c)) return mostrarLinea(c, i, tocado);
   const p = SIG.posicion(c, i, tocado ? [tocado.lat, tocado.lng] : miPos);
   SIG.resaltar(c, i);
   const dist = miPos ? ` · a ${SIG.txtDist(SIG.dist(miPos, p))} ${SIG.rumbo(miPos, p)}` : '';
@@ -4368,6 +4557,72 @@ function mostrarDetalle(c, i, tocado) {
   $('hojaCuerpo').querySelector('[data-a=cerca]').onclick = () => mostrarCerca(p, SIG.titulo(c, i));
 }
 
+// ---------- líneas eléctricas: tocar e identificar ----------
+const radioToque = () => 24 * 156543.03 * Math.cos(map.getCenter().lat * Math.PI / 180) / 2 ** map.getZoom();   // ~ un dedo
+function tocar(c, i, ll) {
+  if (c && c.def.tipo === 'pt') { mostrarDetalle(c, i, ll); return true; }
+  if (c && c.def.tipo === 'pg') { if (tocar(null, null, ll)) return true; mostrarDetalle(c, i, ll); return true; }   // borde de Asset: primero las líneas
+  let r = SIG.lineasEn([ll.lat, ll.lng], radioToque());
+  if (!c) r = r.filter(x => x.electrica);            // tocaste el mapa vacío: solo busca líneas eléctricas cerca
+  else if (!SIG.esElectrica(c) && r.length && r[0].electrica) r.push({ c, i, d: 0, p: [ll.lat, ll.lng] });   // camino + líneas
+  if (!r.length) { if (c) { mostrarDetalle(c, i, ll); return true; } return false; }
+  if (r.length === 1) { mostrarDetalle(r[0].c, r[0].i, ll); return true; }
+  elegirLinea(r, ll); return true;
+}
+function elegirLinea(r, ll) {
+  r = r.slice(0, 8);
+  abrirHoja(`<h2>¿Qué línea tocaste?</h2><div class="sub">Hay ${r.length} líneas donde tocaste. Elegí una.</div>`,
+    '<ul class="lista">' + r.map((x, k) => `<li data-k="${k}"><span class="punto ln" style="background:${SIG.colorDe(x.c, x.i)}"></span>
+      <span class="t"><b class="${x.electrica ? 'lid' : ''}">${esc(SIG.titulo(x.c, x.i))}</b><small>${x.electrica ? '⚡ ' + esc(SIG.tensionLinea(x.c)) + ' · ' : ''}${esc(x.c.def.nombre)}</small></span>
+      <span class="d">${SIG.txtDist(x.d)}</span></li>`).join('') + '</ul>', 'elegir');
+  $('hojaCuerpo').querySelectorAll('li[data-k]').forEach(li => li.onclick = () => { const x = r[+li.dataset.k]; mostrarDetalle(x.c, x.i, ll); });
+}
+function verLinea(c, i) {
+  if (!c.visible) { SIG.mostrar(c, true); pintarCapas(); }
+  const b = SIG.resaltarLinea(c, SIG.tramosLinea(c, i), i);
+  if (b && b.isValid()) map.fitBounds(b, { padding: [60, 60], maxZoom: 17 });
+}
+function mostrarLinea(c, i, tocado) {
+  const n = SIG.infoLinea(c, i), idx = SIG.tramosLinea(c, i), nombre = SIG.nombreLinea(c, i);
+  const p = SIG.posicion(c, i, tocado ? [tocado.lat, tocado.lng] : miPos);
+  SIG.resaltarLinea(c, idx, i);
+  const est = SIG.estado(c, i), ref = SIG.pozoReferencia(p), gk = SIG.aGK(p[0], p[1]);
+  const R = SIG.recorrido, enRec = R.activo && R.c === c && R.idx.includes(i);
+  const dist = miPos ? ` · a ${SIG.txtDist(SIG.dist(miPos, p))} ${SIG.rumbo(miPos, p)}` : '';
+  const tit = `<div class="lineaEt">⚡ Línea ${esc(n.tension)}${n.tendido ? ' · ' + esc(n.tendido) : ''}</div>
+    <div class="lineaId ${nombre.length > 16 ? 'chico' : ''}">${esc(nombre)}</div>
+    <div class="sub">${est ? `<span class="badge ${malEstado(est) ? 'mal' : ''}" style="margin-left:0">${esc(est)}</span>` : ''}${esc(dist)}</div>`;
+  let filas = '';
+  if (n.desde) filas += `<tr class="dest"><td>Sale de</td><td>${esc(n.desde)}</td></tr>`;
+  if (n.hasta) filas += `<tr class="dest"><td>Llega a</td><td>${esc(n.hasta)}</td></tr>`;
+  if (ref) filas += `<tr class="dest ref"><td>Pozo de referencia</td><td><b>${esc(SIG.titulo(ref.c, ref.i))}</b><br>la línea pasa a ${SIG.txtDist(SIG.dist(ref.p, p))} al ${SIG.rumbo(ref.p, p)} del pozo</td></tr>`;
+  if (idx.length > 1) filas += `<tr class="dest"><td>Línea completa</td><td>${idx.length} tramos · ${SIG.txtDist(SIG.largoTramos(c, idx))}${n.porNombre ? '' : '<br><small>(agrupada por el origen)</small>'}</td></tr>`;
+  filas += `<tr class="dest"><td>Este tramo</td><td>${SIG.txtDist(SIG.longitud(c, i))}${n.seccion ? ' · ' + esc(n.seccion) + ' mm²' : ''}${n.material ? ' · ' + esc(n.material) : ''}</td></tr>`;
+  filas += `<tr><td>Lat, Lon</td><td>${SIG.txtLL(p[0], p[1])}</td></tr><tr><td>GK faja 2</td><td>X ${SIG.nf(gk.X)}<br>Y ${SIG.nf(gk.Y)}</td></tr>`;
+  const todos = SIG.atributos(c, i).map(([, et, v]) => `<tr><td>${esc(et)}</td><td>${esc(v)}</td></tr>`).join('');
+  const fr = enRec ? R.tramoHecho(i) : 0;
+  abrirHoja(tit,
+    (enRec ? `<div class="recTramo ${fr > .95 ? 'si' : 'no'}">${fr > .95 ? '✔ Este tramo ya está recorrido' : fr > 0 ? `Este tramo está recorrido en un ${Math.round(fr * 100)}%` : 'Este tramo todavía no está recorrido'}</div>` : '') +
+    `<div class="acciones">
+      ${enRec ? `<button class="prim" data-a="marcar">${fr > .95 ? '↩️ Desmarcar tramo' : '✔ Marcar tramo recorrido'}</button>` : `<button class="prim" data-a="rec">🚶 Recorrer línea</button>`}
+      <button data-a="ver">⚡ Ver línea completa</button>
+      <button data-a="guia">🧭 Guiarme acá</button>
+      ${ref ? '<button data-a="pozo">🛢 Ver pozo</button>' : ''}
+      <button data-a="copiar">📋 Copiar</button>
+      <a href="${SIG.linkNavegar(p)}" target="_blank" rel="noopener">🗺 Google Maps</a>
+    </div><table class="attr">${filas}</table><div class="verTodos">Todos los datos del tramo</div><table class="attr">${todos}</table>`, 'detalle');
+  const q = s => $('hojaCuerpo').querySelector(s);
+  q('[data-a=ver]').onclick = () => verLinea(c, i);
+  q('[data-a=guia]').onclick = () => NAV.iniciar(p, 'la línea ' + nombre);
+  if (ref) q('[data-a=pozo]').onclick = () => { SIG.irA(ref.c, ref.i, 16); mostrarDetalle(ref.c, ref.i); };
+  if (enRec) q('[data-a=marcar]').onclick = () => { R.marcarTramo(i, fr <= .95); mostrarLinea(c, i, tocado); };
+  else q('[data-a=rec]').onclick = () => REC.empezar(c, i);
+  q('[data-a=copiar]').onclick = async () => {
+    const t = `Línea ${nombre} (${n.tension})${n.desde ? ' · sale de ' + n.desde : ''} · ${p[0].toFixed(6)}, ${p[1].toFixed(6)} | GK X ${gk.X.toFixed(2)} Y ${gk.Y.toFixed(2)}${ref ? ` · a ${SIG.txtDist(SIG.dist(ref.p, p))} del pozo ${SIG.titulo(ref.c, ref.i)}` : ''}`;
+    aviso(await SIG.copiar(t) ? 'Copiado' : 'No se pudo copiar');
+  };
+}
+
 // ---------- búsqueda ----------
 const $b = $('buscar');
 function listaElementos(items, conDist) {
@@ -4378,23 +4633,33 @@ function listaElementos(items, conDist) {
       (miPos ? `<span class="d">${SIG.txtDist(SIG.dist(miPos, SIG.posicion(c, i, miPos)))}</span>` : '');
     const est = SIG.estado(c, i);
     return `<li data-k="${k}"><span class="punto ${c.def.tipo !== 'pt' ? 'ln' : ''}" style="background:${SIG.colorDe(c, i)}"></span>
-      <span class="t"><b>${esc(SIG.titulo(c, i))}</b><small>${esc(c.def.nombre)}${est ? ' · ' + esc(est) : ''}</small></span>${d}</li>`;
+      <span class="t"><b>${esc(SIG.titulo(c, i))}</b><small>${SIG.esElectrica(c) ? '⚡ ' + SIG.tramosLinea(c, i).length + ' tramo(s) · ' : ''}${esc(c.def.nombre)}${est ? ' · ' + esc(est) : ''}</small></span>${d}</li>`;
   }).join('') + '</ul>';
 }
 function conectarLista(items) {
   $('hojaCuerpo').querySelectorAll('li[data-k]').forEach(li => li.onclick = () => {
     const it = items[+li.dataset.k]; const c = it.c || it[0], i = it.c ? it.i : it[1];
-    SIG.irA(c, i, 16); mostrarDetalle(c, i);
+    if (SIG.esElectrica(c)) { verLinea(c, i); mostrarLinea(c, i); } else { SIG.irA(c, i, 16); mostrarDetalle(c, i); }
   });
+}
+// varias filas del mismo tramo de línea → una sola fila por línea
+function unaPorLinea(r, max) {
+  const vistos = new Set(), out = [];
+  for (const it of r) {
+    const c = it.c || it[0], i = it.c ? it.i : it[1];
+    if (SIG.esElectrica(c)) { const n = SIG.infoLinea(c, i), k = c.def.id + '|' + (n.clave || i); if (vistos.has(k)) continue; vistos.add(k); }
+    out.push(it); if (out.length >= max) break;
+  }
+  return out;
 }
 function buscar() {
   const q = $b.value.trim();
   if (q.length < 2) return;
   if (SIG.pareceCoord(q)) { const r = SIG.leerCoord(q); irACoord(r.ll, r.formato); return; }
-  const r = SIG.buscar(q, 80);
+  const r = unaPorLinea(SIG.buscar(q, 4000), 80);
   abrirHoja(`<h2>Resultados</h2><div class="sub">${r.length >= 80 ? 'Primeros 80' : r.length} para “${esc(q)}”</div>`, listaElementos(r), 'buscar', true);
   conectarLista(r);
-  if (r.length === 1) { SIG.irA(r[0][0], r[0][1], 16); mostrarDetalle(r[0][0], r[0][1]); }
+  if (r.length === 1) { if (SIG.esElectrica(r[0][0])) verLinea(r[0][0], r[0][1]); else SIG.irA(r[0][0], r[0][1], 16); mostrarDetalle(r[0][0], r[0][1]); }
   $b.blur();
 }
 let marcaCoord;
@@ -4422,7 +4687,7 @@ function mostrarCerca(p, desde) {
     if (miPos) { p = miPos; desde = 'tu posición'; } else { const m = map.getCenter(); p = [m.lat, m.lng]; desde = 'el centro del mapa'; }
   }
   const tipos = filtroCerca === 'pt' ? ['pt'] : filtroCerca === 'ln' ? ['ln'] : null;
-  const r = SIG.cercanos(p, { max: 40, tipos });
+  const r = unaPorLinea(SIG.cercanos(p, { max: 300, tipos }), 40);
   abrirHoja(`<h2>Cerca de ${esc(desde)}</h2><div class="sub">Capas visibles · ordenado por distancia</div>`,
     `<div class="chips"><button class="chip ${filtroCerca === 'todo' ? 'on' : ''}" data-f="todo">Todo</button><button class="chip ${filtroCerca === 'pt' ? 'on' : ''}" data-f="pt">Pozos, SET, equipos</button><button class="chip ${filtroCerca === 'ln' ? 'on' : ''}" data-f="ln">Líneas y caminos</button></div>` + listaElementos(r, p), 'cerca', true);
   $('hojaCuerpo').querySelectorAll('[data-f]').forEach(b => b.onclick = () => { filtroCerca = b.dataset.f; mostrarCerca(p, desde); });
@@ -4448,7 +4713,8 @@ $('fMedir').onclick = () => {
 };
 map.on('click', e => {
   if (SIG.medir.activo) { SIG.medir.agregar(e.latlng); return; }
-  if (modoHoja === 'detalle' || modoHoja === 'coord') cerrarHoja();
+  if (tocar(null, null, e.latlng)) return;
+  if (modoHoja === 'detalle' || modoHoja === 'coord' || modoHoja === 'elegir') cerrarHoja();
 });
 
 // ---------- cajón de capas ----------
@@ -4501,7 +4767,7 @@ $('archivos').onchange = async e => {
     await SIG.init(map, {
       tolerancia: 14, escalaPuntos: 1.25, escalaLineas: 1.2,
       visiblesPorDefecto: d => !['Pozos No Activos', 'Caminos Secundarios (planos + KMZ)', 'Puntos de Transformación', 'Otros pozos (Mapa PAE y planos)', 'Líneas Baja Tensión (0,4 / 1 kV)', 'Equipos eléctricos (planos)', 'Rótulos de instalaciones (planos)'].includes(d.nombre),
-      alSeleccionar: (c, i, ll) => mostrarDetalle(c, i, ll)
+      alSeleccionar: (c, i, ll) => tocar(c, i, ll)
     });
     $('ver').textContent = SIG.version;
     $('verApp').textContent = SIG.app.version;
@@ -4512,6 +4778,7 @@ $('archivos').onchange = async e => {
     setMira(mira);
     $('cargando').remove();
     INICIO.revisar();
+    REC.retomar();
   } catch (e) {
     $('cargando').innerHTML = '<div style="padding:24px">No se pudo cargar el SIG.<br><small>' + esc(e.message) + '</small></div>';
   }
@@ -4641,6 +4908,7 @@ const NAV = (() => {
     if (map.setBearing) map.setBearing(ROT_SIGNO * N.rumbo);
     map.setView([p[0] + dLat, p[1] + dLng], z, { animate: !!animar, duration: 0.8 });
   }
+  N.hablar = hablar;
   N.centrar = () => { if (miPos) vista(miPos, N.along, true); };
   function llegada() {
     $('navFlecha').textContent = '🏁'; $('navDist').textContent = 'Llegaste'; $('navInstr').textContent = N.nombre; $('navSig').textContent = '';
@@ -4689,8 +4957,96 @@ const NAV = (() => {
   return N;
 })();
 
+// ================= RECORRER LÍNEA (patrullaje por falla) =================
+const REC = (() => {
+  const R = SIG.recorrido, U = {};
+  let hitos = new Set(), wake = null, ultPint = 0;
+  const km = m => m >= 1000 ? SIG.nf(m / 1000, m < 10000 ? 2 : 1) + ' km' : Math.round(m) + ' m';
+  const hablar = t => NAV.hablar && NAV.hablar(t);
+  const pantalla = async on => { try { if (on && 'wakeLock' in navigator) wake = await navigator.wakeLock.request('screen'); else if (!on && wake) { await wake.release(); wake = null; } } catch {} };
+  document.addEventListener('visibilitychange', () => { if (R.activo && document.visibilityState === 'visible') pantalla(true); });
+  function pintar() {
+    if (!R.activo) return;
+    const e = R.estado(), pct = Math.floor(e.pct);
+    $('recNom').textContent = '⚡ ' + R.nombre;
+    $('recPct').textContent = (e.pct >= 99.5 ? 100 : pct) + '%';
+    $('recTxt').textContent = R.pausa ? `⏸ En pausa · recorrido ${km(e.hecho)} de ${km(e.total)}` : e.falta < 5 ? `✔ Línea completa · ${km(e.total)}` : `Faltan ${km(e.falta)} de ${km(e.total)} · ${R.idx.length} tramo(s)`;
+    $('recBarra').firstChild.style.width = e.pct.toFixed(1) + '%';
+    $('recPausa').textContent = R.pausa ? '▶ Seguir' : '⏸ Pausar'; $('recPausa').classList.toggle('on', R.pausa);
+  }
+  R.oyentes.push(pintar);
+  function arrancar() {
+    document.body.classList.add('recorriendo');
+    hitos = new Set([25, 50, 75, 100].filter(h => R.estado().pct >= h));
+    pantalla(true); if (!gpsOn) iniciarGps();
+    seguir = true; $('fGps').className = 'fab sigue';
+    pintar(); ajustarFabs();
+  }
+  U.empezar = (c, i) => {
+    if (R.activo) {
+      const e = R.estado();
+      abrirHoja(`<h2>Ya estás recorriendo ${esc(R.nombre)}</h2><div class="sub">Llevás ${Math.floor(e.pct)}% (${km(e.hecho)} de ${km(e.total)})</div>`,
+        `<p>Si empezás con <b>${esc(SIG.nombreLinea(c, i))}</b>, se borra lo marcado de la otra línea.</p><div class="acciones"><button class="prim" data-a="si">Empezar la nueva</button><button data-a="no">Seguir con ${esc(R.nombre)}</button></div>`, 'rec');
+      $('hojaCuerpo').querySelector('[data-a=si]').onclick = () => { R.terminar(); U.empezar(c, i); };
+      $('hojaCuerpo').querySelector('[data-a=no]').onclick = cerrarHoja;
+      return;
+    }
+    if (!c.visible) { SIG.mostrar(c, true); pintarCapas(); }
+    cerrarHoja(); abrirCajon(false);
+    R.iniciar(c, i);
+    SIG.resaltar(null);
+    const b = R.boundsPendiente(); if (b) map.fitBounds(b, { padding: [70, 70], maxZoom: 17 });
+    arrancar();
+    hablar(`Recorrido de la línea ${R.nombre}: ${km(R.total).replace('km', 'kilómetros').replace(' m', ' metros')}. Lo que falta está en rojo y lo que recorrés se pinta de verde.`);
+    aviso('Rojo: falta recorrer · Verde: ya recorrido', 4000);
+  };
+  U.posicion = (p, prec) => {
+    if (!R.activo) return;
+    const n = R.posicion(p, prec);
+    if (!n) return;
+    const e = R.estado();
+    for (const h of [25, 50, 75]) if (e.pct >= h && !hitos.has(h)) { hitos.add(h); hablar(`Llevás el ${h} por ciento de la línea. Faltan ${km(e.falta).replace('km', 'kilómetros').replace(' m', ' metros')}.`); }
+    if (e.falta < 5 && !hitos.has(100)) { hitos.add(100); hablar(`Terminaste de recorrer la línea ${R.nombre}.`); aviso('✔ Línea recorrida completa', 5000); }
+  };
+  U.retomar = async () => {
+    if (R.activo || !(await R.retomar())) return;
+    arrancar();
+    aviso(`Seguís recorriendo ${R.nombre} · ${Math.floor(R.estado().pct)}%`, 4000);
+  };
+  const resumen = () => { const e = R.estado(); return `Recorrido de línea ${R.nombre} (${SIG.tensionLinea(R.c)}): ${Math.floor(e.pct)}% · recorrido ${km(e.hecho)} de ${km(e.total)}, faltan ${km(e.falta)}. Inicio ${new Date(R.inicio).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}, ${new Date().toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}.`; };
+  const compartir = async () => {
+    const t = resumen();
+    try { if (navigator.share) { await navigator.share({ text: t }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+    aviso(await SIG.copiar(t) ? 'Resumen copiado: pegalo en WhatsApp' : 'No se pudo copiar', 3500);
+  };
+  $('recPausa').onclick = () => { R.setPausa(!R.pausa); pintar(); aviso(R.pausa ? 'Pausado: no marca lo que recorrés' : 'Seguimos marcando', 2500); };
+  $('recFalta').onclick = () => {
+    const desde = miPos || (c => [c.lat, c.lng])(map.getCenter()), m = R.masCercanoPendiente(desde), e = R.estado();
+    if (!m || e.falta < 5) { aviso('¡Ya recorriste toda la línea!'); return; }
+    abrirHoja(`<h2>Lo que falta de ${esc(R.nombre)}</h2><div class="sub">Faltan ${km(e.falta)} · lo más cerca está a ${SIG.txtDist(m.d)} al ${SIG.rumbo(desde, m.p)}${miPos ? '' : ' del centro del mapa'}</div>`,
+      `<div class="ley2"><span><i style="background:#ff1744"></i>Falta</span><span><i style="background:#00e676"></i>Recorrido</span></div>
+       <div class="acciones"><button class="prim" data-a="ir">🧭 Guiarme a lo que falta</button><button data-a="todo">🗺 Ver todo lo que falta</button><button data-a="comp">📤 Mandar avance</button></div>
+       <p class="nota" style="font-size:13px;color:#55605b">Se marca como recorrido lo que pasa a menos de ${R.radio} m de tu posición. Si un tramo no se marcó, tocalo en el mapa y elegí «Marcar tramo recorrido».</p>`, 'rec');
+    const q = s => $('hojaCuerpo').querySelector(s);
+    q('[data-a=ir]').onclick = () => NAV.iniciar(m.p, 'lo que falta de ' + R.nombre);
+    q('[data-a=todo]').onclick = () => { const b = R.boundsPendiente(); if (b) map.fitBounds(b, { padding: [70, 70], maxZoom: 17 }); seguir = false; $('fGps').className = gpsOn ? 'fab on' : 'fab'; };
+    q('[data-a=comp]').onclick = compartir;
+  };
+  $('recFin').onclick = () => {
+    const e = R.estado();
+    abrirHoja(`<h2>¿Terminar el recorrido?</h2><div class="sub">${esc(R.nombre)} · ${Math.floor(e.pct)}% recorrido</div>`,
+      `<p>Recorriste <b>${km(e.hecho)}</b> de ${km(e.total)}${e.falta >= 5 ? `; faltan <b>${km(e.falta)}</b>` : ''}. Al terminar se borra lo marcado.</p>
+       <div class="acciones"><button data-a="comp">📤 Mandar resumen</button><button class="prim" data-a="fin" style="background:#b42318;border-color:#b42318">Terminar</button><button data-a="no">Seguir recorriendo</button></div>`, 'rec');
+    const q = s => $('hojaCuerpo').querySelector(s);
+    q('[data-a=comp]').onclick = compartir;
+    q('[data-a=no]').onclick = cerrarHoja;
+    q('[data-a=fin]').onclick = () => { R.terminar(); document.body.classList.remove('recorriendo'); pantalla(false); cerrarHoja(); aviso('Recorrido terminado'); };
+  };
+  return U;
+})();
+
 // ================= COMPARTIR E INSTALAR =================
-SIG.app.ocupado = () => NAV.activo;
+SIG.app.ocupado = () => NAV.activo || SIG.recorrido.activo;
 SIG.app.registrarSW();
 function pintarPanelApp() {
   const est = SIG.app.estado(), url = SIG.app.alojada() ? SIG.app.url() : '';

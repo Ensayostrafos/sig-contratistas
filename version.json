@@ -1,14 +1,13 @@
 {
- "version": "2026.12.19-b1b679",
- "fecha": "19/12/2026",
+ "version": "2026.12.28-7319a6",
+ "fecha": "28/12/2026",
  "novedades": [
-  "Guía de manejo: el mapa gira solo para que el camino de adelante quede siempre hacia arriba, con tu posición en la parte de abajo.",
-  "Indicaciones por voz cada 20 segundos: «Seguí derecho por camino principal», «En 200 metros, doblá a la derecha»…",
-  "Nuevo botón «Centrar» con flecha de navegación: un toque te centra en el mapa (mantenelo apretado para apagar el GPS).",
-  "Pantalla de preparación al empezar: pide los permisos necesarios (ubicación, voz, guardar datos, mapa sin señal) y explica para qué sirve cada uno y cómo habilitarlo.",
-  "Tiempo estimado más real: se calcula a 60 km/h en yacimiento y en ruta.",
-  "Velocímetro: muestra a qué velocidad vas; se pone rojo y avisa por voz si pasás los 60 km/h.",
-  "Aviso de actualizaciones: cuando haya una versión nueva, la app te lo muestra al abrirla y se actualiza con un toque.",
-  "Se conservan el mapa guardado, las capas agregadas y tu configuración al actualizar."
+  "Identificar líneas eléctricas: tocá una línea con el dedo y te muestra su nombre bien grande (por ejemplo EVH1_R5S1), la tensión, de dónde sale y a dónde llega.",
+  "Si hay varias líneas juntas donde tocaste, te deja elegir cuál de ellas.",
+  "Pozo de referencia: la ficha de la línea te dice qué pozo hay más cerca y a cuántos metros pasa la línea.",
+  "«Ver línea completa»: resalta todos los tramos de la línea en el mapa, con su largo total.",
+  "Buscador: escribí el nombre de la línea (por ejemplo EVH1_R5S1) y te la muestra entera.",
+  "Recorrer línea (por falla): elegís la línea y a medida que avanzás se pinta de verde lo recorrido; lo que falta queda en rojo, con el porcentaje y los km que faltan. Se guarda aunque cierres la app y funciona sin señal.",
+  "Durante el recorrido: «Lo que falta» te guía a la parte pendiente más cercana, podés marcar tramos a mano y mandar el avance por WhatsApp."
  ]
 }

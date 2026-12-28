@@ -3337,6 +3337,7 @@ const SIG = (() => {
   // ---------- acceso a elementos ----------
   const GENERICO = /^(a determinar|s\/d|n\/a|-|sin dato|)$/i;
   S.titulo = (c, i) => {
+    if (c.def.tipo === 'ln' && c.def.grupo === 'Líneas eléctricas') return S.nombreLinea(c, i);
     const vals = c.def.f[i][1], v = vals[c.def.tit];
     if (v != null && !GENERICO.test(String(v).trim())) return String(v);
     if (c.def.alt) {   // título alternativo: ID + extremos
@@ -3370,6 +3371,40 @@ const SIG = (() => {
   S.colorDe = (c, i) => (c.def.colores && c.def.colores[S.estado(c, i)]) || c.def.color;
   S.colorEstado = (c, e) => (c.def.colores && c.def.colores[e]) || null;
   S.pasaFiltro = (c, i) => !c.filtro || c.filtro.has(S.estado(c, i));
+
+  // ---------- líneas eléctricas: identificación ----------
+  const esElec = c => c.def.tipo === 'ln' && c.def.grupo === 'Líneas eléctricas';
+  S.esElectrica = esElec;
+  const VACIO = /^(a determinar|a definir|s\/d|n\/a|-|sin dato|original|)$/i;
+  const SIN_EXT = /^(a )?(punto|puesto) de transformaci[oó]n$/i;
+  const colDe = (c, nombres) => { c._col ||= {}; const k = nombres[0]; if (!(k in c._col)) { c._col[k] = -1; for (const n of nombres) { const j = c.def.campos.indexOf(n); if (j >= 0) { c._col[k] = j; break; } } } return c._col[k]; };
+  const val = (c, i, nombres) => { const j = colDe(c, nombres); if (j < 0) return null; const v = c.def.f[i][1][j]; if (v == null) return null; const s = String(v).trim(); return VACIO.test(s) ? null : s; };
+  S.tensionLinea = c => { const m = c.def.nombre.match(/(\d[\d,]*(?:\s*\/\s*\d[\d,]*)?\s*kV)/); return m ? m[1] : ''; };
+  S.infoLinea = (c, i) => {
+    if (!esElec(c)) return null;
+    let id = val(c, i, ['E_TRA_IDS']); if (id) id = id.replace(/^l_/i, '');
+    const nomen = val(c, i, ['E_TRA_NOMEN', 'Nomenclatura']);
+    const desde = val(c, i, ['E_TRA_EXTREMO1', 'Extremo 1']), hasta = val(c, i, ['E_TRA_EXTREMO2', 'Extremo 2']);
+    const nombre = id || (nomen && !/sin tensi[oó]n definida/i.test(nomen) ? nomen : null);
+    // clave para agrupar todos los tramos de la misma línea
+    const clave = nombre ? 'n:' + nombre.toUpperCase().replace(/[\s_-]+/g, '_')
+      : desde && !SIN_EXT.test(desde) ? 'e:' + desde.toUpperCase().replace(/[\s_-]+/g, '_') : null;
+    return { id: nombre, clave, porNombre: !!nombre, desde, hasta, tension: S.tensionLinea(c),
+      tendido: val(c, i, ['E_TRA_TIPO_TENDIDO', 'Tendido']), seccion: val(c, i, ['E_TRA_SECCION', 'Sección']), material: val(c, i, ['E_TRA_MATERIAL', 'Material']) };
+  };
+  S.nombreLinea = (c, i) => {
+    const n = S.infoLinea(c, i); if (!n) return null;
+    if (n.id) return n.id;
+    if (n.desde || n.hasta) return `${n.desde || '?'} → ${n.hasta || '?'}`;
+    return 'Línea sin identificar';
+  };
+  // todos los tramos (índices) de la misma línea
+  S.tramosLinea = (c, i) => {
+    const n = S.infoLinea(c, i); if (!n || !n.clave) return [i];
+    if (!c._grupos) { c._grupos = new Map(); c.def.f.forEach((_, k) => { const x = S.infoLinea(c, k); if (x && x.clave) { if (!c._grupos.has(x.clave)) c._grupos.set(x.clave, []); c._grupos.get(x.clave).push(k); } }); }
+    return c._grupos.get(n.clave) || [i];
+  };
+  S.largoTramos = (c, idx) => idx.reduce((m, k) => m + S.longitud(c, k), 0);
 
   // ---------- dibujo ----------
   const esInactivo = e => /fuera|abandon|baja|inactiv|presupuesto|proyect|construc/i.test(e || '');
@@ -3424,6 +3459,15 @@ const SIG = (() => {
       : L.polyline(g, { color: '#ffeb3b', weight: 9, opacity: .75, interactive: false });
     resalte.addTo(map); if (resalte.bringToBack && c.def.tipo !== 'pt') resalte.bringToBack();
   };
+  // resalta una línea entera (todos sus tramos) y el tramo tocado más fuerte
+  S.resaltarLinea = (c, idx, i) => {
+    if (resalte) map.removeLayer(resalte);
+    resalte = L.featureGroup();
+    idx.forEach(k => L.polyline(c.def.f[k][0], { color: '#ffeb3b', weight: 8, opacity: .7, interactive: false }).addTo(resalte));
+    if (i != null) L.polyline(c.def.f[i][0], { color: '#ff6d00', weight: 11, opacity: .85, interactive: false }).addTo(resalte);
+    resalte.addTo(map); resalte.bringToBack();
+    return resalte.getBounds();
+  };
   S.irA = (c, i, zoom = 17) => {
     if (!c.visible) S.mostrar(c, true);
     const g = c.def.f[i][0];
@@ -3453,10 +3497,11 @@ const SIG = (() => {
   };
 
   // ---------- proximidad ----------
-  S.cercanos = (p, { max = 40, radio = Infinity, soloVisibles = true, tipos = null } = {}) => {
+  S.cercanos = (p, { max = 40, radio = Infinity, soloVisibles = true, tipos = null, grupos = null } = {}) => {
     const out = [];
     for (const c of capas) {
       if (soloVisibles && !c.visible) continue;
+      if (grupos && !grupos.includes(c.def.grupo)) continue;
       if (c.def.tipo === 'pg' || (tipos && !tipos.includes(c.def.tipo))) continue;
       const k = Math.cos(p[0] * Math.PI / 180) * 111320;
       c.def.f.forEach((f, i) => {
@@ -3470,6 +3515,115 @@ const SIG = (() => {
     }
     out.sort((a, b) => a.d - b.d);
     return out.slice(0, max);
+  };
+
+  // pozo más cercano a un punto (aunque la capa esté oculta), para usar de referencia
+  S.pozoReferencia = p => {
+    const r = S.cercanos(p, { max: 1, radio: 3000, soloVisibles: false, tipos: ['pt'], grupos: ['Pozos'] })[0];
+    return r && !S.titulo(r.c, r.i).startsWith('(') ? r : null;
+  };
+  // líneas tocadas: una entrada por línea (no por tramo), eléctricas primero
+  S.lineasEn = (p, radio) => {
+    const vistos = new Map();
+    for (const r of S.cercanos(p, { max: 200, radio, tipos: ['ln'] })) {
+      const el = esElec(r.c), n = el ? S.infoLinea(r.c, r.i) : null;
+      const k = r.c.def.id + '|' + (n && n.clave ? n.clave : r.i);
+      if (!vistos.has(k)) vistos.set(k, Object.assign(r, { electrica: el }));
+    }
+    const todas = [...vistos.values()], el = todas.filter(x => x.electrica);
+    return el.length ? el : todas;
+  };
+
+  // ---------- recorrido de una línea (patrullaje) ----------
+  const RC = S.recorrido = { activo: false, oyentes: [] };
+  const PASO = 10;           // una muestra cada 10 m de línea
+  RC.radio = 40;             // se da por recorrido lo que pasa a menos de 40 m
+  function muestrear(c, idx) {
+    const m = [];            // [lat, lng, w(m), k(tramo), corte]
+    idx.forEach((k, t) => c.def.f[k][0].forEach((path, pi) => {
+      for (let j = 1; j < path.length; j++) {
+        const a = path[j - 1], b = path[j], d = S.dist(a, b), n = Math.max(1, Math.ceil(d / PASO));
+        for (let s = j === 1 ? 0 : 1; s <= n; s++) m.push([a[0] + (b[0] - a[0]) * s / n, a[1] + (b[1] - a[1]) * s / n, s ? d / n : 0, t, s === 0 && j === 1]);
+      }
+      if (path.length === 1) m.push([path[0][0], path[0][1], 0, t, true]);
+    }));
+    return m;
+  }
+  // copia de respaldo en IndexedDB (por si el teléfono pierde el localStorage al cerrar la app)
+  const RDB = () => new Promise((res, rej) => { const r = indexedDB.open('sigc-recorrido', 1); r.onupgradeneeded = () => r.result.createObjectStore('r'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  let tResp = null;
+  const respaldo = (v, ya) => { clearTimeout(tResp); const f = async () => { try { const db = await RDB(); db.transaction('r', 'readwrite').objectStore('r').put(v, 'actual'); } catch {} }; if (ya) f(); else tResp = setTimeout(f, 1500); };
+  const leerRespaldo = async () => { try { const db = await RDB(); return await new Promise(res => { const q = db.transaction('r').objectStore('r').get('actual'); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }); } catch { return null; } };
+  const guardarRC = () => { if (!RC.activo) return; let s = ''; for (let i = 0; i < RC.hecho.length; i += 8) { let b = 0; for (let j = 0; j < 8; j++) if (RC.hecho[i + j]) b |= 1 << j; s += String.fromCharCode(b); }
+    const v = { capa: RC.c.def.id, i: RC.i, nombre: RC.nombre, hecho: btoa(s), n: RC.hecho.length, inicio: RC.inicio, pausa: RC.pausa, t: Date.now() };
+    ls.set('sigc-recorrido', v); respaldo(v); };
+  RC.iniciar = (c, i, previo) => {
+    const idx = S.tramosLinea(c, i);
+    RC.c = c; RC.i = i; RC.idx = idx; RC.nombre = S.nombreLinea(c, i); RC.m = muestrear(c, idx);
+    RC.hecho = new Uint8Array(RC.m.length); RC.total = RC.m.reduce((a, x) => a + x[2], 0);
+    RC.inicio = Date.now(); RC.pausa = false; RC.ult = null;
+    if (previo && previo.n === RC.m.length) {
+      const s = atob(previo.hecho); for (let k = 0; k < RC.hecho.length; k++) RC.hecho[k] = (s.charCodeAt(k >> 3) >> (k & 7)) & 1;
+      RC.inicio = previo.inicio || RC.inicio; RC.pausa = !!previo.pausa;
+    }
+    RC.activo = true; guardarRC(); RC.dibujar(); return RC;
+  };
+  RC.retomar = async () => {
+    const a = ls.get('sigc-recorrido', null), b = await leerRespaldo();
+    const g = a && (!b || (a.t || 0) >= (b.t || 0)) ? a : b; if (!g) return null;
+    const c = capas.find(x => x.def.id === g.capa); if (!c || !c.def.f[g.i]) { RC.terminar(); return null; }
+    return RC.iniciar(c, g.i, g);
+  };
+  RC.hechoM = () => { let a = 0; for (let k = 0; k < RC.m.length; k++) if (RC.hecho[k]) a += RC.m[k][2]; return a; };
+  RC.estado = () => { const h = RC.hechoM(); return { hecho: h, total: RC.total, falta: Math.max(0, RC.total - h), pct: RC.total ? Math.min(100, 100 * h / RC.total) : 100 }; };
+  // marca lo que está cerca del tramo recorrido entre la posición anterior y la actual
+  RC.posicion = (p, prec) => {
+    if (!RC.activo || RC.pausa) return 0;
+    if (prec != null && prec > 80) return 0;          // lectura de GPS muy mala: no marca
+    const a = RC.ult && S.dist(RC.ult, p) < 300 ? RC.ult : p; RC.ult = p;
+    const k = Math.cos(p[0] * Math.PI / 180) * 111320, kl = 110540, rad = RC.radio;
+    const ax = (a[1] - p[1]) * k, ay = (a[0] - p[0]) * kl, L2 = ax * ax + ay * ay;
+    let n = 0;
+    for (let s = 0; s < RC.m.length; s++) {
+      if (RC.hecho[s]) continue;
+      const x = (RC.m[s][1] - p[1]) * k, y = (RC.m[s][0] - p[0]) * kl;
+      if (Math.abs(x) > 400 || Math.abs(y) > 400) continue;
+      let t = L2 ? (x * ax + y * ay) / L2 : 0; t = Math.max(0, Math.min(1, t));
+      if (Math.hypot(x - t * ax, y - t * ay) <= rad) { RC.hecho[s] = 1; n++; }
+    }
+    if (n) { guardarRC(); RC.dibujar(); }
+    return n;
+  };
+  // marcar o desmarcar a mano un tramo entero
+  RC.marcarTramo = (k, v) => { const t = RC.idx.indexOf(k); if (t < 0) return; RC.m.forEach((x, s) => { if (x[3] === t) RC.hecho[s] = v ? 1 : 0; }); guardarRC(); RC.dibujar(); };
+  RC.tramoHecho = k => { const t = RC.idx.indexOf(k); let a = 0, b = 0; RC.m.forEach((x, s) => { if (x[3] === t) { b++; if (RC.hecho[s]) a++; } }); return b ? a / b : 0; };
+  RC.setPausa = v => { RC.pausa = v; RC.ult = null; guardarRC(); };
+  RC.masCercanoPendiente = p => { let best = null, bd = Infinity; RC.m.forEach((x, s) => { if (RC.hecho[s]) return; const d = S.dist(p, [x[0], x[1]]); if (d < bd) { bd = d; best = [x[0], x[1]]; } }); return best ? { p: best, d: bd } : null; };
+  RC.boundsPendiente = () => { const pts = RC.m.filter((x, s) => !RC.hecho[s]).map(x => [x[0], x[1]]); return pts.length ? L.latLngBounds(pts) : null; };
+  RC.terminar = () => { RC.activo = false; ls.set('sigc-recorrido', null); respaldo(null, true); if (RC.capa) RC.capa.clearLayers(); };
+  RC.dibujar = () => {
+    if (!map) return;
+    if (!map.getPane('recorrido')) { map.createPane('recorrido'); map.getPane('recorrido').style.zIndex = 450; map.getPane('recorrido').style.pointerEvents = 'none'; }
+    if (!RC.capa) RC.capa = L.layerGroup().addTo(map);
+    RC.capa.clearLayers();
+    if (!RC.activo) return;
+    const runs = [[], []];   // [pendiente, hecho]
+    let cur = null, est = -1;
+    for (let s = 0; s < RC.m.length; s++) {
+      const x = RC.m[s], h = RC.hecho[s];
+      if (x[4] || h !== est) {
+        if (cur && cur.length > 1) runs[est].push(cur);
+        cur = x[4] || !cur ? [] : [cur[cur.length - 1]];
+        est = h;
+      }
+      cur.push([x[0], x[1]]);
+    }
+    if (cur && cur.length > 1) runs[est].push(cur);
+    RC.rend ||= L.canvas({ pane: 'recorrido', padding: .5 });
+    const o = { pane: 'recorrido', interactive: false, renderer: RC.rend };
+    if (runs[0].length) { L.polyline(runs[0], { ...o, color: '#7a0000', weight: 10, opacity: .55 }).addTo(RC.capa); L.polyline(runs[0], { ...o, color: '#ff1744', weight: 6, opacity: .95, dashArray: '10 8' }).addTo(RC.capa); }
+    if (runs[1].length) { L.polyline(runs[1], { ...o, color: '#004d1a', weight: 11, opacity: .55 }).addTo(RC.capa); L.polyline(runs[1], { ...o, color: '#00e676', weight: 7, opacity: 1 }).addTo(RC.capa); }
+    RC.oyentes.forEach(f => f(RC.estado()));
   };
 
   // ---------- etiquetas ----------
@@ -4134,7 +4288,7 @@ const SIG = (() => {
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${tam}" height="${tam}" viewBox="0 0 ${tam} ${tam}" role="img" aria-label="Código QR"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
   };
   // ---------- versión y aviso de actualización ----------
-  AP.version = '2026.12.19-b1b679';
+  AP.version = '2026.12.28-7319a6';
   AP.ocupado = () => false;        // cada app lo redefine (p. ej. navegando)
   let pendiente = null;
   AP.registrarSW = () => {
