@@ -4373,7 +4373,7 @@ const SIG = (() => {
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${tam}" height="${tam}" viewBox="0 0 ${tam} ${tam}" role="img" aria-label="Código QR"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
   };
   // ---------- versión y aviso de actualización ----------
-  AP.version = '2026.12.28-7319a6';
+  AP.version = '2026.12.28-a52ca4';
   AP.ocupado = () => false;        // cada app lo redefine (p. ej. navegando)
   let pendiente = null;
   AP.registrarSW = () => {
@@ -4562,6 +4562,12 @@ const radioToque = () => 24 * 156543.03 * Math.cos(map.getCenter().lat * Math.PI
 function tocar(c, i, ll) {
   if (c && c.def.tipo === 'pt') { mostrarDetalle(c, i, ll); return true; }
   if (c && c.def.tipo === 'pg') { if (tocar(null, null, ll)) return true; mostrarDetalle(c, i, ll); return true; }   // borde de Asset: primero las líneas
+  const Rc = SIG.recorrido;
+  if (Rc.activo && (!c || c.def.tipo !== 'pt')) {
+    const p = [ll.lat, ll.lng], rad = radioToque(); let best = null, bd = rad;
+    for (const k of Rc.idx) { const d = SIG.dist(p, SIG.posicion(Rc.c, k, p)); if (d <= bd) { bd = d; best = k; } }
+    if (best != null) { mostrarLinea(Rc.c, best, ll); return true; }
+  }
   let r = SIG.lineasEn([ll.lat, ll.lng], radioToque());
   if (!c) r = r.filter(x => x.electrica);            // tocaste el mapa vacío: solo busca líneas eléctricas cerca
   else if (!SIG.esElectrica(c) && r.length && r[0].electrica) r.push({ c, i, d: 0, p: [ll.lat, ll.lng] });   // camino + líneas
@@ -4975,8 +4981,28 @@ const REC = (() => {
     $('recPausa').textContent = R.pausa ? '▶ Seguir' : '⏸ Pausar'; $('recPausa').classList.toggle('on', R.pausa);
   }
   R.oyentes.push(pintar);
+  // durante el recorrido solo se ve la línea que se recorre (las demás líneas eléctricas se ocultan)
+  const electricas = () => SIG.capas.filter(c => c.def.grupo === 'Líneas eléctricas');
+  U.otrasVisibles = () => !!SIG.ls.get('sigc-rec-otras', false);
+  function ocultarOtras() {
+    if (SIG.ls.get('sigc-rec-vis', null) == null) SIG.ls.set('sigc-rec-vis', electricas().filter(c => c.visible).map(c => c.def.id));
+    if (U.otrasVisibles()) return;
+    electricas().forEach(c => c.visible && SIG.mostrar(c, false)); pintarCapas();
+  }
+  function restaurar() {
+    const v = SIG.ls.get('sigc-rec-vis', null);
+    if (v) electricas().forEach(c => SIG.mostrar(c, v.includes(c.def.id)));
+    SIG.ls.set('sigc-rec-vis', null); SIG.ls.set('sigc-rec-otras', false); pintarCapas();
+  }
+  U.mostrarOtras = on => {
+    SIG.ls.set('sigc-rec-otras', on);
+    const v = SIG.ls.get('sigc-rec-vis', []) || [];
+    electricas().forEach(c => SIG.mostrar(c, on && v.includes(c.def.id))); pintarCapas();
+    SIG.recorrido.dibujar();
+  };
   function arrancar() {
     document.body.classList.add('recorriendo');
+    ocultarOtras();
     hitos = new Set([25, 50, 75, 100].filter(h => R.estado().pct >= h));
     pantalla(true); if (!gpsOn) iniciarGps();
     seguir = true; $('fGps').className = 'fab sigue';
@@ -4991,14 +5017,13 @@ const REC = (() => {
       $('hojaCuerpo').querySelector('[data-a=no]').onclick = cerrarHoja;
       return;
     }
-    if (!c.visible) { SIG.mostrar(c, true); pintarCapas(); }
     cerrarHoja(); abrirCajon(false);
     R.iniciar(c, i);
     SIG.resaltar(null);
     const b = R.boundsPendiente(); if (b) map.fitBounds(b, { padding: [70, 70], maxZoom: 17 });
     arrancar();
     hablar(`Recorrido de la línea ${R.nombre}: ${km(R.total).replace('km', 'kilómetros').replace(' m', ' metros')}. Lo que falta está en rojo y lo que recorrés se pinta de verde.`);
-    aviso('Rojo: falta recorrer · Verde: ya recorrido', 4000);
+    aviso('Solo se ve esta línea · Rojo: falta · Verde: recorrido', 4500);
   };
   U.posicion = (p, prec) => {
     if (!R.activo) return;
@@ -5025,12 +5050,13 @@ const REC = (() => {
     if (!m || e.falta < 5) { aviso('¡Ya recorriste toda la línea!'); return; }
     abrirHoja(`<h2>Lo que falta de ${esc(R.nombre)}</h2><div class="sub">Faltan ${km(e.falta)} · lo más cerca está a ${SIG.txtDist(m.d)} al ${SIG.rumbo(desde, m.p)}${miPos ? '' : ' del centro del mapa'}</div>`,
       `<div class="ley2"><span><i style="background:#ff1744"></i>Falta</span><span><i style="background:#00e676"></i>Recorrido</span></div>
-       <div class="acciones"><button class="prim" data-a="ir">🧭 Guiarme a lo que falta</button><button data-a="todo">🗺 Ver todo lo que falta</button><button data-a="comp">📤 Mandar avance</button></div>
+       <div class="acciones"><button class="prim" data-a="ir">🧭 Guiarme a lo que falta</button><button data-a="todo">🗺 Ver todo lo que falta</button><button data-a="otras">${U.otrasVisibles() ? '🙈 Ocultar otras líneas' : '👁 Mostrar otras líneas'}</button><button data-a="comp">📤 Mandar avance</button></div>
        <p class="nota" style="font-size:13px;color:#55605b">Se marca como recorrido lo que pasa a menos de ${R.radio} m de tu posición. Si un tramo no se marcó, tocalo en el mapa y elegí «Marcar tramo recorrido».</p>`, 'rec');
     const q = s => $('hojaCuerpo').querySelector(s);
     q('[data-a=ir]').onclick = () => NAV.iniciar(m.p, 'lo que falta de ' + R.nombre);
     q('[data-a=todo]').onclick = () => { const b = R.boundsPendiente(); if (b) map.fitBounds(b, { padding: [70, 70], maxZoom: 17 }); seguir = false; $('fGps').className = gpsOn ? 'fab on' : 'fab'; };
     q('[data-a=comp]').onclick = compartir;
+    q('[data-a=otras]').onclick = () => { const on = !U.otrasVisibles(); U.mostrarOtras(on); aviso(on ? 'Se ven todas las líneas' : 'Solo se ve la línea que recorrés'); $('recFalta').onclick(); };
   };
   $('recFin').onclick = () => {
     const e = R.estado();
@@ -5040,7 +5066,7 @@ const REC = (() => {
     const q = s => $('hojaCuerpo').querySelector(s);
     q('[data-a=comp]').onclick = compartir;
     q('[data-a=no]').onclick = cerrarHoja;
-    q('[data-a=fin]').onclick = () => { R.terminar(); document.body.classList.remove('recorriendo'); pantalla(false); cerrarHoja(); aviso('Recorrido terminado'); };
+    q('[data-a=fin]').onclick = () => { R.terminar(); restaurar(); document.body.classList.remove('recorriendo'); pantalla(false); cerrarHoja(); aviso('Recorrido terminado'); };
   };
   return U;
 })();
