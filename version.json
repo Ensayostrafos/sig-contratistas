@@ -1,11 +1,12 @@
 {
- "version": "2026.12.28-5c69ed",
+ "version": "2026.12.28-9ada06",
  "fecha": "28/12/2026",
  "novedades": [
-  "Maniobras de urgencia: en la ficha de cada reconectador y seccionador, el alimentador, la SET, los equipos hasta la SET y la lista de posibles vinculaciones con seccionador hacia otros alimentadores (para traspasos de carga).",
-  "Las vinculaciones se ven numeradas en el mapa, con el mismo número de la lista.",
-  "Aviso fijo: los datos están tomados de los planos y hay que confirmar con Centro de Control antes de maniobrar.",
-  "Recorrer línea: ahora solo se ve la línea que estás recorriendo; las demás se ocultan y vuelven al terminar.",
-  "Las líneas en diseño sin nombre que no figuran en los planos quedan en una capa aparte, apagada."
+  "Buscar un reconectador: aparece primero el reconectador y después sus seccionadores en orden, sin repetidos (se muestra el del plano más reciente).",
+  "Ficha del reconectador: «Guiarme al reconectador» y «Recorrer reconectador».",
+  "Recorrer reconectador: troncal y después cada seccionador en orden. Podés elegir secuencia automática o que te pregunte qué parte recorrer en cada paso. La voz te avisa al terminar cada parte.",
+  "Desde dónde energizar la línea del reconectador: qué vinculación cerrar, desde qué línea troncal y SET, los equipos en el camino y qué partes del circuito se pueden energizar.",
+  "Línea troncal y SET de cada equipo, y los equipos hasta la SET.",
+  "Siempre: «Datos tomados de planos. Confirmar con Centro de Control datos actualizados»."
  ]
 }
