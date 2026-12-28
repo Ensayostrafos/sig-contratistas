@@ -1,7 +1,8 @@
 {
- "version": "2026.12.28-9ada06",
+ "version": "2026.12.28-640dfe",
  "fecha": "28/12/2026",
  "novedades": [
+  "Recorrer reconectador y búsqueda: ahora solo aparecen los seccionadores con el nombre del reconectador (por ejemplo, para EVH1_R5: S1, S2, S3...).",
   "Buscar un reconectador: aparece primero el reconectador y después sus seccionadores en orden, sin repetidos (se muestra el del plano más reciente).",
   "Ficha del reconectador: «Guiarme al reconectador» y «Recorrer reconectador».",
   "Recorrer reconectador: troncal y después cada seccionador en orden. Podés elegir secuencia automática o que te pregunte qué parte recorrer en cada paso. La voz te avisa al terminar cada parte.",
