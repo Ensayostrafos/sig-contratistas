@@ -2,7 +2,7 @@
 // Cada versión publicada tiene su propio caché. La versión nueva se instala en segundo plano
 // y ESPERA: la app muestra "Hay una actualización disponible" y se activa recién cuando el usuario toca "Actualizar".
 // Las teselas del mapa NO pasan por acá (se guardan en IndexedDB desde la app y sobreviven a las actualizaciones).
-const VERSION = '2026.12.28-a52ca4';
+const VERSION = '2026.12.28-5c69ed';
 const CACHE = 'sigc-' + VERSION;
 const ARCHIVOS = ['./', 'index.html', 'pc.html', 'manifest.webmanifest', 'icono-180.png', 'icono-192.png', 'icono-512.png'];
 self.addEventListener('install', e => {

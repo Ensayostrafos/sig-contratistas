@@ -1,13 +1,11 @@
 {
- "version": "2026.12.28-a52ca4",
+ "version": "2026.12.28-5c69ed",
  "fecha": "28/12/2026",
  "novedades": [
-  "Identificar líneas eléctricas: tocá una línea con el dedo y te muestra su nombre bien grande (por ejemplo EVH1_R5S1), la tensión, de dónde sale y a dónde llega.",
-  "Si hay varias líneas juntas donde tocaste, te deja elegir cuál de ellas.",
-  "Pozo de referencia: la ficha de la línea te dice qué pozo hay más cerca y a cuántos metros pasa la línea.",
-  "«Ver línea completa»: resalta todos los tramos de la línea en el mapa, con su largo total.",
-  "Buscador: escribí el nombre de la línea (por ejemplo EVH1_R5S1) y te la muestra entera.",
-  "Recorrer línea (por falla): elegís la línea y a medida que avanzás se pinta de verde lo recorrido; lo que falta queda en rojo, con el porcentaje y los km que faltan. Se guarda aunque cierres la app y funciona sin señal.",
-  "Durante el recorrido: «Lo que falta» te guía a la parte pendiente más cercana, podés marcar tramos a mano y mandar el avance por WhatsApp."
+  "Maniobras de urgencia: en la ficha de cada reconectador y seccionador, el alimentador, la SET, los equipos hasta la SET y la lista de posibles vinculaciones con seccionador hacia otros alimentadores (para traspasos de carga).",
+  "Las vinculaciones se ven numeradas en el mapa, con el mismo número de la lista.",
+  "Aviso fijo: los datos están tomados de los planos y hay que confirmar con Centro de Control antes de maniobrar.",
+  "Recorrer línea: ahora solo se ve la línea que estás recorriendo; las demás se ocultan y vuelven al terminar.",
+  "Las líneas en diseño sin nombre que no figuran en los planos quedan en una capa aparte, apagada."
  ]
 }
