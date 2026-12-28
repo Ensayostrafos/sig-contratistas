@@ -3916,6 +3916,9 @@ const SIG = (() => {
   // Costo = tiempo, con penalización a los secundarios: así usa principales y deja los secundarios para el final.
   const RT = S.ruteo = { listo: false };
   const PEN_SEC = 1.35, VEL_CAMPO = 8, VMAX = 80;
+  // Velocidades para el TIEMPO ESTIMADO (km/h): yacimiento y ruta a 60; tramo a campo traviesa a 15.
+  const VEL_ETA = { principal: 60, secundario: 60, ruta: 60, campo: 15 };
+  RT.velEta = VEL_ETA;
   const mLat = 110540;
   RT.preparar = () => {
     if (RT.listo || !S.red) return RT.listo;
@@ -4019,19 +4022,21 @@ const SIG = (() => {
     return (Math.atan2(Math.sin(dl) * Math.cos(p2), Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl)) * 180 / Math.PI + 360) % 360; };
   const TIPO_TXT = ['camino principal', 'camino secundario', 'a campo traviesa'];
   function armarRuta(tramos) {
-    const pts = [], ac = [], tipo = [], man = [];
+    const pts = [], ac = [], tipo = [], nom = [], man = [];
     let total = 0, tiempo = 0;
     tramos.forEach((t, ti) => {
       t.pts.forEach((p, j) => {
         if (pts.length && j === 0) return;
         if (pts.length) total += S.dist(pts[pts.length - 1], p);
-        pts.push(p); ac.push(total); tipo.push(t.tipo);
+        pts.push(p); ac.push(total); tipo.push(t.tipo); nom.push(t.nom || '');
       });
       t.fin = total;
     });
     // tiempo estimado
     let prevFin = 0;
-    tramos.forEach(t => { const L = t.fin - prevFin; prevFin = t.fin; tiempo += L / ((t.tipo === 2 ? VEL_CAMPO : t.tipo === 1 ? 25 : 50) / 3.6); });
+    tramos.forEach(t => { const L = t.fin - prevFin; prevFin = t.fin;
+      const v = t.tipo === 2 ? VEL_ETA.campo : /^Ruta/.test(t.nom || '') ? VEL_ETA.ruta : t.tipo === 1 ? VEL_ETA.secundario : VEL_ETA.principal;
+      tiempo += L / (v / 3.6); });
     // maniobras: en cada cambio de tramo, comparar rumbo de llegada y de salida
     const rumboEn = (d, haciaAtras) => {   // rumbo de un tramo de ~25 m antes/después de la distancia d
       const busca = dd => { let i = 1; while (i < ac.length - 1 && ac[i] < dd) i++; return i; };
@@ -4061,7 +4066,7 @@ const SIG = (() => {
     }
     man.push({ d: total, texto: 'Llegaste a destino', giro: 'llegada' });
     const kmTipo = [0, 0, 0]; let pf = 0; tramos.forEach(t => { kmTipo[t.tipo] += t.fin - pf; pf = t.fin; });
-    return { pts, ac, tipo, maniobras: man, total, tiempo, kmTipo };
+    return { pts, ac, tipo, nom, maniobras: man, total, tiempo, kmTipo };
   }
   // dónde está el usuario sobre la ruta: distancia recorrida y separación
   RT.ubicar = (ruta, p, desde = 0) => {
@@ -4073,6 +4078,12 @@ const SIG = (() => {
       if (d < best.d) best = { d, i, along: ruta.ac[i - 1] + t * (ruta.ac[i] - ruta.ac[i - 1]) }; } };
     busc(desde - 5, desde + 150); if (best.d > 80) busc(1, ruta.pts.length);
     return best;
+  };
+  RT.rumboEn = (ruta, along, adelante = 40) => {
+    const pos = d => { let i = 1; while (i < ruta.ac.length - 1 && ruta.ac[i] < d) i++; const t = (d - ruta.ac[i - 1]) / ((ruta.ac[i] - ruta.ac[i - 1]) || 1);
+      const A_ = ruta.pts[i - 1], B = ruta.pts[i]; return [A_[0] + t * (B[0] - A_[0]), A_[1] + t * (B[1] - A_[1])]; };
+    const a = pos(Math.max(0, along - 5)), b = pos(Math.min(ruta.total, along + adelante));
+    return S.dist(a, b) < 3 ? null : rumboG(a, b);
   };
   RT.flecha = g => ({ inicio: '⬆', recto: '⬆', 'leve derecha': '↗', 'leve izquierda': '↖', derecha: '➡', izquierda: '⬅', 'derecha cerrada': '↪', 'izquierda cerrada': '↩', llegada: '🏁' })[g] || '⬆';
   RT.txtTiempo = s => s < 3600 ? `${Math.max(1, Math.round(s / 60))} min` : `${Math.floor(s / 3600)} h ${Math.round(s % 3600 / 60)} min`;
@@ -4122,7 +4133,54 @@ const SIG = (() => {
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${((x + 4) * c).toFixed(2)},${((y + 4) * c).toFixed(2)}h${c.toFixed(2)}v${c.toFixed(2)}h-${c.toFixed(2)}z`;
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${tam}" height="${tam}" viewBox="0 0 ${tam} ${tam}" role="img" aria-label="Código QR"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
   };
-  AP.registrarSW = () => { if ('serviceWorker' in navigator && AP.alojada()) navigator.serviceWorker.register('sw.js').catch(() => {}); };
+  // ---------- versión y aviso de actualización ----------
+  AP.version = '2026.12.19-b1b679';
+  AP.ocupado = () => false;        // cada app lo redefine (p. ej. navegando)
+  let pendiente = null;
+  AP.registrarSW = () => {
+    if (!('serviceWorker' in navigator) || !AP.alojada()) return;
+    let recargando = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (recargando) return; recargando = true; location.reload(); });
+    navigator.serviceWorker.register('sw.js').then(reg => {
+      const revisar = () => { if (reg.waiting && navigator.serviceWorker.controller) AP.avisarActualizacion(reg.waiting); };
+      revisar();
+      reg.addEventListener('updatefound', () => {
+        const w = reg.installing; if (!w) return;
+        w.addEventListener('statechange', () => { if (w.state === 'installed') revisar(); });
+      });
+      const buscar = () => { if (!T.sinRed) reg.update().catch(() => {}); };
+      buscar(); setInterval(buscar, 30 * 60000);
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { buscar(); if (pendiente) AP.avisarActualizacion(pendiente); } });
+    }).catch(() => {});
+  };
+  AP.avisarActualizacion = async w => {
+    pendiente = w;
+    if (AP.ocupado()) { setTimeout(() => AP.avisarActualizacion(w), 20000); return; }   // no interrumpir (p. ej. navegando)
+    if (document.getElementById('dlgActualizar')) return;
+    let info = null;
+    try { info = await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).json(); } catch {}
+    if (!document.getElementById('css-act')) {
+      const st = document.createElement('style'); st.id = 'css-act';
+      st.textContent = `#dlgActualizar{position:fixed;inset:0;z-index:5000;background:rgba(5,20,15,.72);display:flex;align-items:center;justify-content:center;padding:18px;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+      #dlgActualizar .caja{background:#fff;border-radius:18px;max-width:420px;width:100%;padding:22px 20px 18px;box-shadow:0 12px 40px rgba(0,0,0,.45);color:#1c2421}
+      #dlgActualizar .ic{width:56px;height:56px;border-radius:14px;background:#0b3d2e;color:#fff;display:grid;place-items:center;font-size:30px;margin-bottom:10px}
+      #dlgActualizar h2{margin:0 0 4px;font-size:21px}#dlgActualizar .ver{color:#66706b;font-size:13px;margin-bottom:10px}
+      #dlgActualizar ul{margin:6px 0 16px;padding-left:20px;font-size:14.5px;line-height:1.5;max-height:38vh;overflow:auto}
+      #dlgActualizar button{width:100%;border:0;border-radius:12px;padding:14px;font-size:16px;font-weight:700;background:#0b3d2e;color:#fff;cursor:pointer}
+      #dlgActualizar .luego{background:none;color:#55605b;font-weight:500;font-size:14px;padding:10px;margin-top:6px}`;
+      document.head.appendChild(st);
+    }
+    const nov = info && Array.isArray(info.novedades) ? info.novedades : [];
+    const d = document.createElement('div'); d.id = 'dlgActualizar'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true');
+    d.innerHTML = `<div class="caja"><div class="ic">⬆</div><h2>Hay una actualización disponible</h2>
+      <div class="ver">${info && info.version ? 'Versión ' + esc(info.version) + (info.fecha ? ' · ' + esc(info.fecha) : '') : 'Nueva versión de SIG Contratistas'}</div>
+      ${nov.length ? '<b style="font-size:14px">Novedades:</b><ul>' + nov.map(n => `<li>${esc(n)}</li>`).join('') + '</ul>' : '<p style="font-size:14.5px">Tocá Actualizar para usar la versión nueva.</p>'}
+      <button id="actSi">Actualizar</button><button class="luego" id="actNo">Más tarde</button>
+      <p style="font-size:12px;color:#66706b;margin:8px 0 0;text-align:center">Tu mapa guardado y tu configuración se conservan.</p></div>`;
+    document.body.appendChild(d);
+    d.querySelector('#actSi').onclick = () => { d.querySelector('#actSi').textContent = 'Actualizando…'; d.querySelector('#actSi').disabled = true; w.postMessage('ACTUALIZAR'); setTimeout(() => location.reload(), 4000); };
+    d.querySelector('#actNo').onclick = () => d.remove();   // vuelve a aparecer la próxima vez que se abra la app
+  };
 
   return S;
 })();
@@ -4150,7 +4208,7 @@ const punto = (c, i) => `<span class="punto ${c.def.tipo !== 'pt' ? 'ln' : ''}" 
 map.on('mousemove', e => { $('fLL').textContent = SIG.txtLL(e.latlng.lat, e.latlng.lng); $('fGK').textContent = SIG.txtGK(e.latlng.lat, e.latlng.lng); });
 const zoomTxt = () => { $('fZ').textContent = map.getZoom(); };
 map.on('zoomend', zoomTxt);
-function infoCapas() { const v = SIG.capas.filter(c => c.visible).length; $('fInfo').textContent = `${SIG.capas.length} capas · ${v} visibles`; }
+function infoCapas() { const v = SIG.capas.filter(c => c.visible).length; $('fInfo').textContent = `${SIG.capas.length} capas · ${v} visibles · versión ${SIG.app.version}`; }
 
 // ---------- detalle ----------
 let selActual = null;
@@ -4402,6 +4460,7 @@ document.addEventListener('keydown', e => {
   try {
     await SIG.init(map, { tolerancia: 5, alSeleccionar: (c, i, ll) => { if (eligiendo) { modoCerca(false); cerca([ll.lat, ll.lng], SIG.titulo(c, i)); return; } mostrarDetalle(c, i, ll); } });
     $('ver').textContent = SIG.version;
+    $('fInfo').title = 'Versión ' + SIG.app.version;
     SIG.montarPanelOffline($('pOff'), map, { aviso, autoNivel: 15 });
     RUTA.pintar();
     pintarCapas(); llenarSelTabla(); pintarEtq();

@@ -1,0 +1,14 @@
+{
+ "version": "2026.12.19-b1b679",
+ "fecha": "19/12/2026",
+ "novedades": [
+  "Guía de manejo: el mapa gira solo para que el camino de adelante quede siempre hacia arriba, con tu posición en la parte de abajo.",
+  "Indicaciones por voz cada 20 segundos: «Seguí derecho por camino principal», «En 200 metros, doblá a la derecha»…",
+  "Nuevo botón «Centrar» con flecha de navegación: un toque te centra en el mapa (mantenelo apretado para apagar el GPS).",
+  "Pantalla de preparación al empezar: pide los permisos necesarios (ubicación, voz, guardar datos, mapa sin señal) y explica para qué sirve cada uno y cómo habilitarlo.",
+  "Tiempo estimado más real: se calcula a 60 km/h en yacimiento y en ruta.",
+  "Velocímetro: muestra a qué velocidad vas; se pone rojo y avisa por voz si pasás los 60 km/h.",
+  "Aviso de actualizaciones: cuando haya una versión nueva, la app te lo muestra al abrirla y se actualiza con un toque.",
+  "Se conservan el mapa guardado, las capas agregadas y tu configuración al actualizar."
+ ]
+}
