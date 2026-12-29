@@ -1,7 +1,10 @@
 {
- "version": "2026.12.28-9bc88d",
- "fecha": "28/12/2026",
+ "version": "2026.12.29-e38492",
+ "fecha": "29/12/2026",
  "novedades": [
+  "Velocidades: en la Ruta 26 el máximo es 100 km/h y en el resto del yacimiento 60 km/h. El velocímetro cambia solo y el tiempo estimado de llegada usa esas velocidades.",
+  "Ficha del reconectador: siempre dice de qué SET viene y por qué línea troncal, con los equipos de esa troncal hasta la SET.",
+  "Nueva sección «En caso de emergencia: desde dónde podemos energizar este reconectador».",
   "Recorrer reconectador y búsqueda: ahora solo aparecen los seccionadores con el nombre del reconectador (por ejemplo, para EVH1_R5: S1, S2, S3...).",
   "Los seccionadores que en el plano no se unen con el circuito (por ejemplo EVH1_R5S4) ahora entran igual en la secuencia, marcados con ⚠ para verificar en el campo.",
   "Buscar un reconectador: aparece primero el reconectador y después sus seccionadores en orden, sin repetidos (se muestra el del plano más reciente).",
